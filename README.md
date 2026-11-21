@@ -21,7 +21,7 @@ Python is the implementation language. SOAP is explicitly out of scope.
 > Status (2026-11-21): the pipeline, API, tests and Postman collection are implemented and verified end to end on real CT data.
 > Measured: ~48,000 certificates/min ingested, consumer lag 0 on all 4 groups, 941 programs / 45,082 indexed rules, real in-scope hits within the first minute.
 
-**Prerequisites:** Docker Desktop and Python 3.12. On Windows use PowerShell, and run `scriptsun_all.ps1` instead of `run_all.sh`.
+**Prerequisites:** Docker Desktop and Python 3.12. On Windows use PowerShell, and run `scripts\run_all.ps1` instead of `run_all.sh`.
 
 ```bash
 # 1. infrastructure (Kafka KRaft + topics, Redis, MongoDB, certstream-server-go)
@@ -34,7 +34,7 @@ python -m venv .venv         # or: uv venv -p 3.12
 cp .env.example .env         # optional, defaults work locally
 
 # 3. everything (scope_sync, ingestor, matcher, hit_writer, notifier, live_fanout, API) - logs in logs/
-scripts/run_all.sh           # Windows: .\scriptsun_all.ps1
+scripts/run_all.sh           # Windows: .\scripts\run_all.ps1
 ```
 
 Then:
@@ -58,7 +58,7 @@ Then:
 ```bash
 docker exec br-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:19092 --describe --all-groups
 # stop hit_writer first, then:
-docker exec br-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:19092   --group store --topic hits --reset-offsets --by-duration PT1H --execute
+docker exec br-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:19092 --group store --topic hits --reset-offsets --by-duration PT1H --execute
 ```
 
 ### Measured results
