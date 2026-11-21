@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<watchlist>
+  <name>fintech-high-value</name>
+  <program_ids>
+    <program_id>hackerone:verisk_vdp</program_id>
+  </program_ids>
+  <platforms>
+    <platform>hackerone</platform>
+  </platforms>
+  <keywords>
+    <keyword>staging</keyword>
+    <keyword>admin</keyword>
+  </keywords>
+  <min_score>50</min_score>
+  <include_scope_changes>true</include_scope_changes>
+  <webhook>
+    <url>https://discord.com/api/webhooks/000000000000000000/replace-me</url>
+    <format>discord</format>
+  </webhook>
+  <active>true</active>
+</watchlist>

@@ -1,0 +1,31 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    kafka_bootstrap: str = "localhost:9092"
+    redis_url: str = "redis://localhost:6379/0"
+    mongo_url: str = "mongodb://localhost:27017"
+    mongo_db: str = "bountyradar"
+    certstream_url: str = "ws://localhost:8080/"
+
+    scope_sync_interval: int = 3600
+    scope_data_base: str = "https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data"
+    data_dir: str = "data"
+
+    rate_limit_per_min: int = 120
+    allow_private_webhooks: bool = False
+    dedupe_ttl_days: int = 30
+    public_base_url: str = "http://localhost:8000"
+    # Generic UA, never personal data (README §9.3)
+    user_agent: str = "BountyRadar/0.1 (university project)"
+
+
+settings = Settings()
+
+TOPICS = {
+    "ct.certs": {"partitions": 3, "retention_ms": 24 * 3600 * 1000},
+    "hits": {"partitions": 3, "retention_ms": 7 * 24 * 3600 * 1000},
+    "scope.changes": {"partitions": 1, "retention_ms": 30 * 24 * 3600 * 1000},
+}

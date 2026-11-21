@@ -1,0 +1,35 @@
+webserver:
+  listen_addr: "0.0.0.0"
+  listen_port: 8080
+  # Default (127.0.0.1/8) would block connections arriving through Docker's port mapping.
+  whitelist: []
+  lite_url: "/"
+  full_url: "/full-stream"
+  domains_only_url: "/domains-only"
+  cert_path: ""
+  cert_key_path: ""
+  compression_enabled: false
+
+prometheus:
+  enabled: false
+  listen_addr: "0.0.0.0"
+  listen_port: 8080
+  metrics_url: "/metrics"
+  expose_system_metrics: false
+  real_ip: false
+  whitelist: []
+
+general:
+  additional_logs: []
+  buffer_sizes:
+    websocket: 100
+    ctlog: 300
+    broadcastmanager: 3000
+    dispatcher: 3000
+  drop_old_logs: true
+  recovery:
+    # true would replay every log from index 0 (millions of certs)
+    enabled: false
+    ct_index_file: "./ct_index.json"
+
+# stream_processing: native Kafka output is the FALLBACK if the Python ingestor can't keep up.

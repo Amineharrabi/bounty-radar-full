@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contract for XML watchlist bodies (POST/PUT /watchlists, /watchlists/import, /watchlists/{id}/export). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="platformType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="hackerone"/>
+      <xs:enumeration value="bugcrowd"/>
+      <xs:enumeration value="intigriti"/>
+      <xs:enumeration value="yeswehack"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="scoreType">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="0"/>
+      <xs:maxInclusive value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="nameType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="httpsUrl">
+    <xs:restriction base="xs:anyURI">
+      <xs:pattern value="https://.+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="formatType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="generic"/>
+      <xs:enumeration value="discord"/>
+      <xs:enumeration value="slack"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="webhookType">
+    <xs:sequence>
+      <xs:element name="url" type="httpsUrl"/>
+      <xs:element name="format" type="formatType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="watchlistType">
+    <xs:sequence>
+      <xs:element name="name" type="nameType"/>
+      <xs:element name="program_ids" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="program_id" type="xs:string" minOccurs="0" maxOccurs="500"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="platforms" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="platform" type="platformType" minOccurs="0" maxOccurs="4"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="keywords" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="keyword" type="xs:string" minOccurs="0" maxOccurs="50"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="min_score" type="scoreType" minOccurs="0"/>
+      <xs:element name="include_scope_changes" type="xs:boolean" minOccurs="0"/>
+      <xs:element name="webhook" type="webhookType" minOccurs="0"/>
+      <xs:element name="active" type="xs:boolean" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:string" use="optional"/>
+  </xs:complexType>
+
+  <xs:element name="watchlist" type="watchlistType"/>
+
+  <xs:element name="watchlists">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="watchlist" type="watchlistType" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

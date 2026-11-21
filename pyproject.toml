@@ -1,0 +1,39 @@
+[project]
+name = "bounty-radar"
+version = "0.1.0"
+description = "Real-time alerts when new in-scope bug bounty hostnames appear in Certificate Transparency logs"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "sse-starlette>=2.1",
+  "aiokafka>=0.11",
+  "redis>=5",
+  "pymongo>=4.10",
+  "websockets>=13",
+  "httpx>=0.27",
+  "orjson>=3.10",
+  "ijson>=3.3",
+  "tldextract>=5.1",
+  "defusedxml>=0.7",
+  "lxml>=5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "fakeredis>=2.23"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["bounty_radar*"]
+
+[tool.setuptools.package-data]
+"bounty_radar.xml" = ["schemas/*.xsd"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
