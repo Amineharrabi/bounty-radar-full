@@ -28,6 +28,7 @@
 ### Color Overrides
 
 - **Strategy:** Dark or neutral. Status colors (green/amber/red). Data-dense but scannable.
+- **Background (owner request):** absolute black `#000000`, no gradients. Neutral surfaces: card `#111111`, muted `#1C1C1C`, glass `rgba(17,17,17,.72)`.
 
 ### Component Overrides
 

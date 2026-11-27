@@ -19,7 +19,7 @@ const LAG_GROUPS = [['matcher', 'ct.certs'], ['store', 'hits'], ['notify', 'hits
 
 const rootStyle = getComputedStyle(document.documentElement);
 const cssVar = (name, fallback) => (rootStyle.getPropertyValue(name) || '').trim() || fallback;
-// Categorical slots (dataviz reference palette, dark steps; validated against the card surface #1B2336).
+// Categorical slots (dataviz reference palette, dark steps; validated against #1B2336, also pass on the #111111 card surface).
 const COLOR = {
   s1: cssVar('--series-1', '#3987e5'),
   s2: cssVar('--series-2', '#d95926'),
@@ -28,7 +28,7 @@ const COLOR = {
   other: cssVar('--series-other', '#64748B'),
   deemph: cssVar('--chart-deemph', '#64748B'),
   accent: cssVar('--color-accent', '#22C55E'),
-  surface: cssVar('--chart-surface', '#1B2336'),
+  surface: cssVar('--chart-surface', '#111111'),
 };
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const PLATFORM_COLOR = { hackerone: COLOR.s1, bugcrowd: COLOR.s2, intigriti: COLOR.s3, yeswehack: COLOR.s4, other: COLOR.other };
