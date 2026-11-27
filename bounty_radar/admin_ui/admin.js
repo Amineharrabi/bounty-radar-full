@@ -15,7 +15,7 @@ const STALE_MS = 15000;
 const PLATFORMS = ['hackerone', 'bugcrowd', 'intigriti', 'yeswehack'];
 const PLATFORM_LABEL = { hackerone: 'HackerOne', bugcrowd: 'Bugcrowd', intigriti: 'Intigriti', yeswehack: 'YesWeHack' };
 const HEALTH_LABEL = { kafka: 'Kafka', redis: 'Redis', mongo: 'MongoDB', certstream: 'certstream' };
-const LAG_GROUPS = [['matcher', 'ct.certs'], ['store', 'hits'], ['notify', 'hits'], ['live', 'hits']];
+const LAG_GROUPS = [['matcher', 'ct.certs'], ['verify', 'hits.candidates'], ['store', 'hits'], ['notify', 'hits'], ['live', 'hits']];
 
 const rootStyle = getComputedStyle(document.documentElement);
 const cssVar = (name, fallback) => (rootStyle.getPropertyValue(name) || '').trim() || fallback;
@@ -204,6 +204,12 @@ function scoreBadge(score) {
   const cls = n >= 70 ? 'hi' : n >= 40 ? 'mid' : 'lo';
   const word = n >= 70 ? 'high' : n >= 40 ? 'medium' : 'low';
   return h('span', { class: `score score--${cls}`, title: `Interest score ${n} (${word})`, 'aria-label': `score ${n}, ${word}` }, String(n));
+}
+
+function noveltyBadge(n) {
+  if (n === 'new') return badge('new', 'good', 'check', 'No earlier certificate in CT: a brand-new hostname');
+  if (n === 'unverified') return badge('unverified', 'warn', 'alert', 'History sources were unavailable; delivered without the novelty check');
+  return badge('unchecked', '', null, 'Stored before the novelty check existed (most of these are renewals)');
 }
 
 function platformTag(p) {
@@ -1051,7 +1057,7 @@ async function renderHitDrawer(id, body, signal) {
     appendKids(body, [
       h('div', { class: 'dhero' },
         h('div', { class: 'dhero-host' }, host || '—'),
-        h('div', { class: 'dhero-meta' }, scoreBadge(hit.score), badge(hit.type === 'wildcard_namespace' ? 'wildcard namespace' : (hit.type || 'host'), 'info'), platformTag(hit.platform), timeEl(hit.detected_at)),
+        h('div', { class: 'dhero-meta' }, scoreBadge(hit.score), noveltyBadge(hit.novelty), badge(hit.type === 'wildcard_namespace' ? 'wildcard namespace' : (hit.type || 'host'), 'info'), platformTag(hit.platform), timeEl(hit.detected_at)),
         h('div', { class: 'link-row' },
           host ? extLink(`https://crt.sh/?q=${enc(host)}`, 'crt.sh', 'btn btn-ghost btn-xs') : null,
           prog.url ? extLink(prog.url, 'Program page', 'btn btn-ghost btn-xs') : null)),
@@ -1066,6 +1072,13 @@ async function renderHitDrawer(id, body, signal) {
         ['Pattern', hit.matched_rule && hit.matched_rule.pattern ? h('span', { class: 'mono break' }, hit.matched_rule.pattern) : null],
         ['Rule ID', hit.matched_rule && hit.matched_rule.rule_id ? h('span', { class: 'mono' }, hit.matched_rule.rule_id) : null],
       ])),
+      dsec('Certificate history', hit.history ? kv([
+        ['Verdict', noveltyBadge(hit.novelty)],
+        ['Detail', hit.history.detail ? String(hit.history.detail) : null],
+        ['Source', hit.history.source ? String(hit.history.source) : null],
+        ['Earlier certificates', isNum(hit.history.earlier_certs) ? fmt(hit.history.earlier_certs) : null],
+        ['Checked', hit.history.checked_at ? timeWithAbs(hit.history.checked_at) : null],
+      ]) : h('p', { class: 'muted' }, 'Not checked: this hit was stored before the novelty check existed.')),
       dsec(`Score reasons (${reasons.length})`, reasons.length
         ? h('ul', { class: 'list-plain' }, reasons.map((r) => h('li', null, icon('check'), String(r))))
         : h('p', { class: 'muted' }, 'No reasons recorded.')),
@@ -1282,6 +1295,8 @@ function OverviewView(root, ctx) {
   loading(hist.body, skeletonBlock(230));
   const top = card({ title: 'Top programs today', ic: 'zap', sub: 'new hosts', cls: 'c-5', minHeight: 230 });
   loading(top.body, skeletonLines(8));
+  const ver = card({ title: 'Novelty check, last 60 minutes', ic: 'crosshair', sub: 'candidates vs certificate history', cls: 'c-12', minHeight: 120 });
+  loading(ver.body, skeletonLines(3));
   const lat = card({ title: 'Detection latency', ic: 'clock', sub: 'latest 500 hits', cls: 'c-3', minHeight: 230 });
   loading(lat.body, skeletonLines(5));
   const syncBtn = h('button', { type: 'button', class: 'btn btn-primary btn-sm' }, icon('refresh'), 'Run scope sync now');
@@ -1312,7 +1327,7 @@ function OverviewView(root, ctx) {
     h('div', { class: 'overview-top' }, health, generated),
     errBox,
     tiles,
-    h('div', { class: 'grid' }, thr.el, lag.el, plat.el, hist.el, top.el, lat.el, sync.el)));
+    h('div', { class: 'grid' }, thr.el, lag.el, ver.el, plat.el, hist.el, top.el, lat.el, sync.el)));
 
   function seriesTail(d, key) {
     const ser = (d.throughput && d.throughput.series) || [];
@@ -1480,6 +1495,25 @@ function OverviewView(root, ctx) {
     }));
   }
 
+  function renderVerification(v) {
+    ver.body.removeAttribute('aria-busy');
+    if (!v || v.error) { ver.body.replaceChildren(emptyState('No verification data', v && v.error ? String(v.error) : 'Start the verifier worker.')); return; }
+    const l = v.last_60_min || {};
+    const ratio = isNum(l.renewal_ratio) ? `${Math.round(l.renewal_ratio * 100)}% renewals` : 'no decisions yet';
+    const paused = Array.isArray(v.paused_sources) ? v.paused_sources : [];
+    const nov = v.hits_by_novelty_24h || {};
+    ver.body.replaceChildren(h('div', { class: 'stack' },
+      h('div', { class: 'stat-row' },
+        stat('Candidates', fmt(l.candidates)), stat('New hostnames', fmt(l.new_hits)), stat('Renewals filtered', fmt(l.renewals)),
+        stat('Waiting for retry', fmt(v.retry_queue))),
+      h('p', { class: 'muted small' },
+        `First sightings are checked against CT history (${String(v.sources || '')}). A certificate for the same name older than ${fmt(v.novelty_window_hours)} h makes it a renewal, not a hit: ${ratio}. Hits in the last 24 h: ${fmt(nov.new || 0)} new, ${fmt(nov.unverified || 0)} unverified, ${fmt(nov.unchecked || 0)} unchecked (from before the check existed).`),
+      paused.length ? h('div', { class: 'chips' }, paused.map((x) => {
+        const until = parseTs(x.until);
+        return badge(`${x.source} paused${until ? ' until ' + fmtAbs(until) : ''}`, 'warn', 'alert', 'Rate limited or unavailable: candidates wait in the retry queue');
+      })) : null));
+  }
+
   function renderLatency(l) {
     lat.body.removeAttribute('aria-busy');
     if (!l || !isNum(l.sample) || Number(l.sample) === 0) { lat.body.replaceChildren(emptyState('No latency samples')); return; }
@@ -1527,6 +1561,7 @@ function OverviewView(root, ctx) {
       renderHistogram(d.score_histogram);
       renderTop(d.top_programs_today);
       renderLatency(d.latency);
+      renderVerification(d.verification);
       renderSync(d.last_scope_sync, d.totals);
       return true;
     } catch (e) {
@@ -1576,6 +1611,7 @@ function LiveView(root, ctx) {
   const cols = [
     { label: 'Detected', cell: (r) => timeEl(r.detected_at) },
     { label: 'Score', cell: (r) => scoreBadge(r.score) },
+    { label: 'Novelty', cell: (r) => noveltyBadge(r.novelty) },
     { label: 'Host', cls: 'host', cell: (r) => h('a', { href: detailHref('live', hitId(r)) }, r.host || '—') },
     { label: 'Program', cls: 'col-wide', cell: (r) => (r.program_id ? h('a', { href: hashFor('programs', r.program_id, '') }, r.program_name || r.program_id) : '—') },
     { label: 'Platform', cell: (r) => platformTag(r.platform) },
@@ -1648,7 +1684,7 @@ function LiveView(root, ctx) {
 /* ---------- 3. Hits ---------- */
 function HitsView(root, ctx) {
   const q = ctx.query;
-  const f = { q: q.get('q') || '', platform: q.get('platform') || '', program_id: q.get('program_id') || '', min_score: q.get('min_score') || '', type: q.get('type') || '' };
+  const f = { q: q.get('q') || '', platform: q.get('platform') || '', program_id: q.get('program_id') || '', min_score: q.get('min_score') || '', type: q.get('type') || '', novelty: q.get('novelty') || '' };
   let items = []; let next = null; let seq = 0;
   const setF = (k) => (v) => { f[k] = v; ctx.setQuery(f); load(true, false); };
   const summary = h('span', { class: 'summary', role: 'status' });
@@ -1658,6 +1694,7 @@ function HitsView(root, ctx) {
     fText('Program ID', f.program_id, setF('program_id'), 'hackerone:…'),
     fNumber('Min score', f.min_score, setF('min_score'), { placeholder: '0' }),
     fSelect('Type', f.type, [['', 'Any type'], ['host', 'Host'], ['wildcard_namespace', 'Wildcard namespace']], setF('type')),
+    fSelect('Novelty', f.novelty, [['', 'Any'], ['new', 'New (verified)'], ['unverified', 'Unverified'], ['unchecked', 'Unchecked (old)']], setF('novelty')),
     h('div', { class: 'spacer' }), summary));
   const body = h('div', { class: 'card-body' });
   const foot = h('div', { class: 'table-foot' });
@@ -1667,6 +1704,7 @@ function HitsView(root, ctx) {
   const cols = [
     { label: 'Detected', cell: (r) => timeEl(r.detected_at) },
     { label: 'Score', cell: (r) => scoreBadge(r.score) },
+    { label: 'Novelty', cell: (r) => noveltyBadge(r.novelty) },
     { label: 'Host', cls: 'host', cell: (r) => h('a', { href: detailHref('hits', hitId(r)) }, r.host || '—') },
     { label: 'Type', cell: (r) => (r.type === 'wildcard_namespace' ? badge('wildcard', 'info') : badge(r.type || 'host')) },
     { label: 'Program', cls: 'col-wide', cell: (r) => (r.program_id ? h('a', { href: hashFor('programs', r.program_id, '') }, r.program_name || r.program_id) : '—') },

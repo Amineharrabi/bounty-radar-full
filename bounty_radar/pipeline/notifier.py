@@ -25,6 +25,10 @@ def watchlist_matches(wl: dict, item: dict, *, scope_change: bool = False) -> bo
         return False
     if scope_change:
         return True
+    # "unverified" = history sources were down for hours; ~97% of such first sightings are renewals.
+    # Pushed only to watchlists that opt in; they stay visible in the API and dashboard either way.
+    if item.get("novelty") == "unverified" and not wl.get("include_unverified"):
+        return False
     if item.get("score", 0) < wl.get("min_score", 0):
         return False
     kws = wl.get("keywords") or []

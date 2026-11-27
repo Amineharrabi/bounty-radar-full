@@ -23,11 +23,19 @@ class Settings(BaseSettings):
     # Operator token for /api/v1/admin/* and the /admin dashboard; empty = admin API disabled (503)
     admin_token: str = ""
 
+    # "Is it really new?" verification (bounty_radar/history.py, pipeline/verifier.py)
+    certspotter_token: str = ""            # optional SSLMate API key: raises Cert Spotter's rate limit
+    history_sources: str = "certspotter,crtsh"
+    novelty_window_hours: int = 48         # a certificate older than this before detection = renewal
+    history_cache_days: int = 30           # cache renewal verdicts per host
+    verify_max_wait_hours: int = 6         # unverifiable candidates are retried, then emitted as "unverified"
+
 
 settings = Settings()
 
 TOPICS = {
     "ct.certs": {"partitions": 3, "retention_ms": 24 * 3600 * 1000},
+    "hits.candidates": {"partitions": 3, "retention_ms": 7 * 24 * 3600 * 1000},
     "hits": {"partitions": 3, "retention_ms": 7 * 24 * 3600 * 1000},
     "scope.changes": {"partitions": 1, "retention_ms": 30 * 24 * 3600 * 1000},
 }

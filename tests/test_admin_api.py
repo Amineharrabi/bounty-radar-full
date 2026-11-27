@@ -176,10 +176,15 @@ def test_overview_shape(client):
     assert {"p50_ms", "p95_ms", "max_ms", "sample"} == set(d["latency"])
     lag = d["consumer_lag"]
     if "error" not in lag:
-        assert set(lag) == {"matcher", "store", "notify", "live"}
+        assert set(lag) == {"matcher", "verify", "store", "notify", "live"}
         for g in lag.values():
             assert set(g) == {"total", "partitions"}
             assert all(set(p) == {"partition", "committed", "end", "lag"} for p in g["partitions"])
+    ver = d["verification"]
+    assert {"last_60_min", "hits_by_novelty_24h", "retry_queue", "paused_sources", "novelty_window_hours"} <= set(ver)
+    assert {"candidates", "new_hits", "renewals", "unverified", "parked", "source_requests",
+            "renewal_ratio"} == set(ver["last_60_min"])
+    assert set(ver["last_60_min"]["source_requests"]) == {"certspotter", "crtsh"} and "retry_queue_next_due" in ver
     _no_secrets(r.text)
 
 
@@ -402,7 +407,7 @@ def test_infra(client):
     rd = d["redis"]
     assert {"version", "used_memory_human", "used_memory_peak_human", "maxmemory_human", "connected_clients",
             "keys_total", "keyspace_by_prefix", "sampled", "scope_version"} <= set(rd)
-    assert set(rd["keyspace_by_prefix"]) == {"seen", "scope", "stats", "ratelimit", "throttle", "other"}
+    assert set(rd["keyspace_by_prefix"]) == {"seen", "scope", "stats", "ratelimit", "throttle", "history", "verify", "other"}
     m = d["mongo"]
     names = {c["name"]: c for c in m["collections"]}
     assert m["version"] and {"hits", "programs", "watchlists"} <= set(names)

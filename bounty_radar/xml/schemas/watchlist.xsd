@@ -72,6 +72,7 @@
       </xs:element>
       <xs:element name="min_score" type="scoreType" minOccurs="0"/>
       <xs:element name="include_scope_changes" type="xs:boolean" minOccurs="0"/>
+      <xs:element name="include_unverified" type="xs:boolean" minOccurs="0"/>
       <xs:element name="webhook" type="webhookType" minOccurs="0"/>
       <xs:element name="active" type="xs:boolean" minOccurs="0"/>
     </xs:sequence>

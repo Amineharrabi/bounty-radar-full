@@ -60,7 +60,7 @@ class WatchlistSaxHandler(ContentHandler):
             cur.setdefault(name, [])
         elif parent == "webhook" and name in ("url", "format"):
             cur["webhook"][name] = text
-        elif name in ("include_scope_changes", "active"):
+        elif name in ("include_scope_changes", "include_unverified", "active"):
             cur[name] = text.lower() in ("true", "1")
         elif name == "min_score":
             cur[name] = int(text) if text.lstrip("-").isdigit() else text

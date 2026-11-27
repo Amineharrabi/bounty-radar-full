@@ -44,6 +44,7 @@ services:
         K=/opt/kafka/bin/kafka-topics.sh
         B=kafka:19092
         $$K --bootstrap-server $$B --create --if-not-exists --topic ct.certs      --partitions 3 --replication-factor 1 --config retention.ms=86400000 --config compression.type=producer
+        $$K --bootstrap-server $$B --create --if-not-exists --topic hits.candidates --partitions 3 --replication-factor 1 --config retention.ms=604800000
         $$K --bootstrap-server $$B --create --if-not-exists --topic hits          --partitions 3 --replication-factor 1 --config retention.ms=604800000
         $$K --bootstrap-server $$B --create --if-not-exists --topic scope.changes --partitions 1 --replication-factor 1 --config retention.ms=2592000000
         $$K --bootstrap-server $$B --list

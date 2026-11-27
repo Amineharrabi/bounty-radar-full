@@ -25,6 +25,11 @@ async def ensure_indexes(db) -> None:
         IndexModel([("detected_at", DESCENDING), ("_id", DESCENDING)]),
         IndexModel([("detected_at", ASCENDING)], expireAfterSeconds=30 * 86400, name="ttl_detected_at"),
     ])
+    await db.hits.create_indexes([IndexModel([("novelty", ASCENDING), ("detected_at", DESCENDING)])])
+    await db.renewals.create_indexes([
+        IndexModel([("detected_at", ASCENDING)], expireAfterSeconds=7 * 86400, name="ttl_detected_at"),
+        IndexModel([("program_id", ASCENDING), ("detected_at", DESCENDING)]),
+    ])
     await db.scope_changes.create_indexes([
         IndexModel([("at", DESCENDING)]),
         IndexModel([("program_id", ASCENDING)]),

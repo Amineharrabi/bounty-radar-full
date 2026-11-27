@@ -73,7 +73,7 @@ def watchlist_element_to_dict(el) -> dict:
             for w in _children(c):
                 wh[w.tagName] = _text(w)
             out["webhook"] = wh
-        elif tag in ("include_scope_changes", "active"):
+        elif tag in ("include_scope_changes", "include_unverified", "active"):
             out[tag] = _bool(_text(c))
         elif tag == "min_score":
             t = _text(c)
@@ -116,6 +116,7 @@ def watchlist_export_xml(wl: dict) -> bytes:
         root.appendChild(wrap)
     add(root, "min_score", str(wl.get("min_score", 0)))
     add(root, "include_scope_changes", "true" if wl.get("include_scope_changes") else "false")
+    add(root, "include_unverified", "true" if wl.get("include_unverified") else "false")
     if wl.get("webhook"):
         wh = doc.createElement("webhook")
         add(wh, "url", wl["webhook"]["url"])

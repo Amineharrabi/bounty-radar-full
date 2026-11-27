@@ -8,6 +8,7 @@ import orjson
 from fastapi import APIRouter, Request
 
 from bounty_radar.api.deps import render
+from bounty_radar.api.verification import verification_summary
 from bounty_radar.db import kafka
 from bounty_radar.util import minute_key, utcnow
 
@@ -34,6 +35,7 @@ async def consumer_lags(app) -> dict:
         a, c = await _kafka_clients(app)
         data = {
             "matcher": await kafka.consumer_lag(a, c, "matcher", "ct.certs"),
+            "verify": await kafka.consumer_lag(a, c, "verify", "hits.candidates"),
             "store": await kafka.consumer_lag(a, c, "store", "hits"),
             "notify": await kafka.consumer_lag(a, c, "notify", "hits"),
             "live": await kafka.consumer_lag(a, c, "live", "hits"),
@@ -81,6 +83,7 @@ async def stats(request: Request):
         "hits_per_platform_per_day": [{"platform": x["_id"]["platform"], "day": x["_id"]["day"], "hits": x["hits"]}
                                       for x in per_platform],
         "consumer_lag": await consumer_lags(request.app),
+        "verification": await verification_summary(r, db),
         "last_scope_sync": orjson.loads(sync) if sync else None,
         "series": series,
     }

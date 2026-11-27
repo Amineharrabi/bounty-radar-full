@@ -40,6 +40,7 @@ class WatchlistIn(BaseModel):
     keywords: list[str] = Field(default_factory=list, max_length=50)
     min_score: int = Field(default=0, ge=0, le=100)
     include_scope_changes: bool = False
+    include_unverified: bool = False   # also push hits whose CT history could not be checked
     webhook: WebhookIn | None = None
     active: bool = True
 
@@ -63,6 +64,7 @@ class WatchlistPatch(BaseModel):
     keywords: list[str] | None = None
     min_score: int | None = Field(default=None, ge=0, le=100)
     include_scope_changes: bool | None = None
+    include_unverified: bool | None = None
     webhook: WebhookIn | None = None
     active: bool | None = None
 

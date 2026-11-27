@@ -1,7 +1,11 @@
-"""Consumer group `matcher` on ct.certs -> scope match + dedupe + scoring -> `hits` (README §3.3)."""
+"""Consumer group `matcher` on ct.certs -> scope match + dedupe + scoring -> `hits.candidates`.
+
+Candidates are first sightings; pipeline/verifier.py checks CT history and forwards only new hostnames to `hits`.
+"""
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import time
 import uuid
 
@@ -44,6 +48,21 @@ def build_hit(m: Match, cert: dict, program: dict, now: float) -> dict:
     }
 
 
+EMPTY_SHA1 = "DA:39:A3:EE:5E:6B:4B:0D:32:55:BF:EF:95:60:18:90:AF:D8:07:09"  # certstream's precert "fingerprint"
+
+
+def cert_key(cert: dict) -> str:
+    """Stable id of a certificate's content. Not certstream's fingerprint: for precerts it is the SHA-1 of empty
+    input, shared by unrelated certificates. Names + not_before + issuer also merge a precert with its final
+    certificate and the same certificate logged to several CT logs."""
+    domains = sorted({d.lower().rstrip(".") for d in cert.get("domains") or [] if d})
+    if not domains:
+        fp = cert.get("fingerprint")
+        return fp if fp and fp != EMPTY_SHA1 else f"{cert.get('log')}|{cert.get('cert_index')}"
+    basis = "|".join(domains) + f"#{cert.get('not_before')}#{cert.get('issuer')}"
+    return hashlib.sha1(basis.encode()).hexdigest()
+
+
 class Matcher:
     def __init__(self, r):
         self.r = r
@@ -69,6 +88,10 @@ class Matcher:
             # "new" = first time this program|host is seen in the last 30 days
             if await self.r.set(f"seen:{m.dedupe_key}", 1, nx=True, ex=ttl):
                 hits.append(build_hit(m, cert, self.index.programs.get(m.rule.program_id, {}), time.time()))
+        # Which certificate a candidate came from, and how many candidates it carried (mass-SAN certificates)
+        key = cert_key(cert)
+        for h in hits:
+            h["cert_key"], h["cert_candidates"] = key, len(hits)
         return hits
 
 
@@ -91,18 +114,18 @@ async def run() -> None:
                 for msg in msgs:
                     n_certs += 1
                     for hit in await matcher.process(msg.value):
-                        futures.append(await producer.send("hits", hit, key=hit["program_id"]))
+                        futures.append(await producer.send("hits.candidates", hit, key=hit["program_id"]))
                         n_hits += 1
-                        log.info("HIT %s [%s] score=%s", hit["host"], hit["program_id"], hit["score"])
+                        log.info("candidate %s [%s] score=%s", hit["host"], hit["program_id"], hit["score"])
             if futures:
                 await asyncio.gather(*futures)  # produced successfully ...
-                k = f"stats:hits:{minute_key()}"
+                k = f"stats:candidates:{minute_key()}"
                 await r.incrby(k, len(futures))
                 await r.expire(k, 7200)
             if batch:
                 await consumer.commit()  # ... then commit (at-least-once)
             if time.monotonic() - last_log > 60:
-                log.info("processed certs=%d hits=%d", n_certs, n_hits)
+                log.info("processed certs=%d candidates=%d", n_certs, n_hits)
                 last_log = time.monotonic()
     finally:
         watcher.cancel()

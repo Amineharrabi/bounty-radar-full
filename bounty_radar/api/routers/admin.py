@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 from sse_starlette.sse import EventSourceResponse
 
 from bounty_radar import __version__
+from bounty_radar.api.verification import verification_summary
 from bounty_radar.api.deps import ApiError, clean, decode_cursor, encode_cursor, parse_body, render
 from bounty_radar.api.routers import watchlists as hunter_watchlists
 from bounty_radar.api.routers.stats import _kafka_clients
@@ -34,9 +35,9 @@ from bounty_radar.util import minute_key, utcnow
 admin_header = APIKeyHeader(name="X-Admin-Token", auto_error=False, scheme_name="AdminToken",
                             description="Operator token (ADMIN_TOKEN in .env)")
 
-LAG_GROUPS = (("matcher", "ct.certs"), ("store", "hits"), ("notify", "hits"), ("live", "hits"))
+LAG_GROUPS = (("matcher", "ct.certs"), ("verify", "hits.candidates"), ("store", "hits"), ("notify", "hits"), ("live", "hits"))
 INFRA_GROUPS = LAG_GROUPS + (("notify", "scope.changes"),)
-KEY_PREFIXES = ("seen", "scope", "stats", "ratelimit", "throttle")
+KEY_PREFIXES = ("seen", "scope", "stats", "ratelimit", "throttle", "history", "verify")
 SCAN_CAP = 200_000
 CACHE_TTL = 3.0
 OK_STATUS = {"status_code": {"$gte": 200, "$lt": 300}}          # find() filter
@@ -326,7 +327,7 @@ async def _overview(app) -> dict:
         except Exception:
             return None
 
-    health, throughput, totals, lag, sync, top, by_platform, hist, latency = await asyncio.gather(
+    health, throughput, totals, lag, sync, top, by_platform, hist, latency, verification = await asyncio.gather(
         _health(app),
         safe(_throughput(r), None),
         safe(_totals(db, now), None),
@@ -336,11 +337,12 @@ async def _overview(app) -> dict:
         safe(_hits_by_platform(db, now), []),
         safe(_score_histogram(db, now), []),
         safe(_latency(db), None),
+        safe(verification_summary(r, db), None),
     )
     return {"generated_at": _iso(now), "health": health, "throughput": throughput, "totals": totals,
             "consumer_lag": lag, "last_scope_sync": sync,
             "top_programs_today": top, "hits_by_platform_7d": by_platform, "score_histogram": hist,
-            "latency": latency}
+            "latency": latency, "verification": verification}
 
 
 @_protected.get("/session", summary="Validate the admin token (login screen)")
@@ -360,8 +362,12 @@ async def admin_overview(request: Request):
 async def admin_hits(request: Request, q: str | None = None, platform: str | None = None,
                      program_id: str | None = None, min_score: int | None = Query(None, ge=0, le=100),
                      type: str | None = Query(None, pattern="^(host|wildcard_namespace)$"),
+                     novelty: str | None = Query(None, pattern="^(new|unverified|unchecked)$"),
                      limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
     filters: dict = {}
+    if novelty:
+        # "unchecked" = hits stored before the verifier existed (no novelty field)
+        filters["novelty"] = {"$exists": False} if novelty == "unchecked" else novelty
     if q:
         filters["host"] = _ci(q)
     if platform:

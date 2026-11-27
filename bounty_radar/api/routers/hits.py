@@ -16,6 +16,7 @@ router = APIRouter(tags=["hits"])
 async def list_hits(request: Request, hunter=Depends(current_hunter), program_id: str | None = None,
                     platform: str | None = None, min_score: int = Query(0, ge=0, le=100), q: str | None = None,
                     since: dt.datetime | None = None, type: str | None = Query(None, pattern="^(host|wildcard_namespace)$"),
+                    novelty: str | None = Query(None, pattern="^(new|unverified)$"),
                     cursor: str | None = None, limit: int = Query(50, ge=1, le=200)):
     query: dict = {}
     if program_id:
@@ -30,6 +31,8 @@ async def list_hits(request: Request, hunter=Depends(current_hunter), program_id
         query["detected_at"] = {"$gte": since if since.tzinfo else since.replace(tzinfo=dt.timezone.utc)}
     if type:
         query["type"] = type
+    if novelty:
+        query["novelty"] = novelty
     return await paginate_hits(request, query, limit, cursor)
 
 

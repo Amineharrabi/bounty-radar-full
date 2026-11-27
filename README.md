@@ -44,6 +44,34 @@ Then:
 - Demo account + watchlist (+ optional Discord webhook): `python scripts/seed_demo.py --webhook https://discord.com/api/webhooks/...`
 - **Admin dashboard: http://localhost:8000/admin/**. Sign in with `ADMIN_TOKEN` from `.env`. Generate one with `python -c "import secrets;print('adm_'+secrets.token_urlsafe(32))"`. When `ADMIN_TOKEN` is empty, the admin API answers 503.
 
+### Are hits really new hostnames? (novelty check)
+
+A host first seen by Bounty Radar is either **newly created** (what hunters want) or an existing host whose certificate was **renewed**. Let's Encrypt certificates renew about every 60 days.
+
+Measured live on 2026-11-27:
+- Of 60 sampled first sightings, 58 already had certificates months earlier.
+- In a 30-minute run of the verifier, 94 candidates gave 6 new hostnames and 87 filtered renewals (93.5% renewals).
+
+So the matcher no longer writes hits directly:
+
+```
+ct.certs -> matcher -> hits.candidates -> verifier (group "verify") -> hits -> store / notify / live
+                                              |-> renewals (MongoDB, TTL 7 days, not a hit)
+```
+
+- `bounty_radar/history.py` asks Cert Spotter (SSLMate API) for certificates naming the exact same name.
+  - A "new" verdict is confirmed with crt.sh when crt.sh is up, because Cert Spotter only returns unexpired certificates.
+  - A certificate older than `NOVELTY_WINDOW_HOURS` (48) before detection makes the host a **renewal**.
+  - Wildcard names (`*.ns.example.com`) are queried with `include_subdomains=true`, because Cert Spotter omits wildcard-only certificates otherwise (verified live).
+- New hostnames become hits with `novelty: "new"`, a `history` block, and +10 score ("first certificate for this exact name").
+- Renewal verdicts are cached in Redis (`history:{name}`), together with every other name on the older certificates. A mass-SAN renewal (one real certificate carried 286 Alibaba hosts) therefore costs one lookup, while a name added on that renewal still gets its own lookup.
+- If every source is rate limited or down, the candidate waits in the Redis sorted set `verify:retry` with backoff, and the source is paused (`history:blocked:{source}`).
+  - After `VERIFY_MAX_WAIT_HOURS` (6) it becomes a hit with `novelty: "unverified"`, so a real new host is never lost.
+  - Webhooks skip unverified hits unless the watchlist sets `include_unverified: true` (JSON or XML; the XSD has the element).
+- Budget: Cert Spotter allows about 100 lookups/hour without an account, and live traffic produces about 150-190 candidates/hour. Set `CERTSPOTTER_TOKEN` in `.env` for a higher limit. Budget use is shown in `GET /stats` → `verification.last_60_min.source_requests`.
+- API: `GET /hits?novelty=new`. The dashboard has a novelty badge and filter on hits, and a "Novelty check" card on the overview.
+- Hits stored before the verifier existed have no `novelty` field ("unchecked" in the dashboard).
+
 ### Admin dashboard
 
 A single-page operations console served by the API itself: static files in `bounty_radar/admin_ui/` (vanilla JS, no build step, no CDN scripts), backed by `GET/POST/PATCH/DELETE /api/v1/admin/*` (`bounty_radar/api/routers/admin.py`, tag "admin" in Swagger).
@@ -70,7 +98,7 @@ Postman: folder "7. Admin" needs the environment variable `adminToken` (the `ADM
 
 | Command | Purpose |
 |---|---|
-| `python -m pytest` | 97 tests (normalize, match, scoring, negotiation, XML parsers, watchlist API and admin API integration) |
+| `python -m pytest` | 126 tests (normalize, match, scoring, negotiation, XML parsers, novelty verifier, watchlist API and admin API integration) |
 | `python -m bounty_radar.pipeline.scope_sync --once` | One scope sync (second run: HTTP 304 + 0 changes) |
 | `python scripts/bench_json.py` | ijson vs json.load benchmark |
 | `python scripts/build_postman.py` | Regenerates the Postman collection + environment |
@@ -106,7 +134,8 @@ Streaming takes about 2x longer but uses **12x less memory**. Memory stays const
 - The Redis index stores each version's rules in a hash `scope:v{N}:rules` (all rules as JSON) next to the per-host sets from §5.2. Matchers load that hash into memory in one `HGETALL`.
 - `PUT` only bumps `version`/`updated_at` when the content actually changes, so repeating a PUT returns a byte-identical body (true idempotence).
 - `/hits/stream` is public, because browsers' `EventSource` can't send headers. `/watchlists/{id}/stream` takes `?token=<feed_token>` or `X-API-Key`.
-- Consumer-group start offsets: `store` reads from earliest (complete history); `matcher`, `notify` and `live` read from latest, so a fresh start doesn't flood Discord with backlog.
+- Consumer-group start offsets: `store` and `verify` read from earliest (complete history; a skipped candidate would be lost because the matcher's dedupe key is already set); `matcher`, `notify` and `live` read from latest, so a fresh start doesn't flood Discord with backlog.
+- `scripts/run_all.py` restarts a crashed worker after 5 s. It gives up on a worker after 5 crashes in a row within 30 s of starting.
 - Webhook 4xx responses (other than 429) are logged but not retried. Retries (1 s / 5 s / 25 s) apply to 5xx, 429 and network errors.
 - Attribution: certstream-server-go (MIT), arkadiyt/bounty-targets-data (MIT), CT log operators. See `GET /api/v1/about`.
 
