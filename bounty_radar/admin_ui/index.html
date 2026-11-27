@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0F172A">
+  <title>Bounty Radar Admin</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="admin.css">
+  <script type="module" src="admin.js"></script>
+</head>
+<body>
+  <!-- Icon sprite (Lucide-style, 24x24, stroke 2). Referenced with <use href="#i-name">. -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 12 19 5"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M22 12h-4M6 12H2M12 6V2M12 22v-4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2z"/></symbol>
+    <symbol id="i-diff" viewBox="0 0 24 24"><path d="m8 3-4 4 4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M2 2l20 20"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  </svg>
+
+  <!-- ============ Login ============ -->
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="login-card glass" novalidate autocomplete="on">
+      <div class="brand brand--lg">
+        <svg class="icon brand-icon" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg>
+        <span>Bounty Radar <span class="brand-sub">admin</span></span>
+      </div>
+      <h1 class="login-title">Operations console</h1>
+      <p class="muted">Sign in with the admin token configured on the server (<code>ADMIN_TOKEN</code>).</p>
+      <input type="text" name="username" value="admin" autocomplete="username" class="visually-hidden" tabindex="-1" aria-hidden="true">
+      <label for="token-input" class="field-label">Admin token</label>
+      <div class="token-field">
+        <input id="token-input" name="password" type="password" class="input input--lg mono" autocomplete="current-password" spellcheck="false" autocapitalize="off" required aria-describedby="login-error">
+        <button type="button" id="token-toggle" class="icon-btn" aria-label="Show token" aria-pressed="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg>
+        </button>
+      </div>
+      <p id="login-error" class="login-error" role="alert"></p>
+      <button type="submit" id="login-submit" class="btn btn-primary btn-block">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>
+        <span>Sign in</span>
+      </button>
+      <p class="login-foot muted">The token stays in this tab only (sessionStorage) and is cleared on sign out.</p>
+    </form>
+  </main>
+
+  <!-- ============ App shell ============ -->
+  <div id="app" class="app" hidden>
+    <a class="skip-link" href="#view">Skip to content</a>
+    <nav id="sidebar" class="sidebar glass" aria-label="Main">
+      <div class="sidebar-head">
+        <div class="brand">
+          <svg class="icon brand-icon" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg>
+          <span>Bounty Radar <span class="brand-sub">admin</span></span>
+        </div>
+        <button type="button" id="nav-close" class="icon-btn nav-close" aria-label="Close menu">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <ul id="nav-list" class="nav-list"></ul>
+      <div class="sidebar-foot">
+        <div class="conn conn--side" data-state="idle">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="conn-label">Stream idle</span>
+        </div>
+        <div id="server-version" class="muted small"></div>
+      </div>
+    </nav>
+    <div id="nav-scrim" class="scrim" hidden></div>
+
+    <div class="main-col">
+      <header class="topbar glass">
+        <button type="button" id="nav-open" class="icon-btn nav-open" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>
+        </button>
+        <h1 id="page-title" class="page-title">Overview</h1>
+        <div class="topbar-right">
+          <span id="last-updated" class="muted small last-updated" aria-live="off"></span>
+          <div class="conn conn--top" data-state="idle">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="conn-label" aria-hidden="true">Stream idle</span>
+            <span class="conn-short" aria-hidden="true">Idle</span>
+            <span class="conn-live visually-hidden" role="status" aria-live="polite">Stream idle</span>
+          </div>
+          <button type="button" id="refresh-btn" class="btn btn-ghost btn-sm" aria-label="Refresh this view">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>
+            <span class="hide-sm">Refresh</span>
+          </button>
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm" aria-label="Sign out">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-logout"/></svg>
+            <span class="hide-sm">Sign out</span>
+          </button>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Detail drawer -->
+  <div id="drawer-scrim" class="scrim scrim--drawer" hidden></div>
+  <aside id="drawer" class="drawer glass" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-head">
+      <h2 id="drawer-title" class="drawer-title">Details</h2>
+      <button type="button" id="drawer-close" class="icon-btn" aria-label="Close details">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+      </button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- Confirm dialog -->
+  <dialog id="confirm" class="modal glass" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+    <form method="dialog" class="modal-form">
+      <div class="modal-head">
+        <span class="modal-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-alert"/></svg></span>
+        <h2 id="confirm-title" class="modal-title">Are you sure?</h2>
+      </div>
+      <div id="confirm-body" class="modal-body"></div>
+      <div class="modal-actions">
+        <button type="submit" value="cancel" class="btn btn-ghost" id="confirm-cancel">Cancel</button>
+        <button type="submit" value="ok" class="btn btn-danger" id="confirm-ok">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="chart-tip" class="chart-tip" role="tooltip" hidden></div>
+  <noscript><p class="noscript">The admin dashboard needs JavaScript.</p></noscript>
+</body>
+</html>

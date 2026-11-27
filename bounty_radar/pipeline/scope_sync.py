@@ -1,6 +1,9 @@
 """Hourly scope sync: GitHub raw (ETag) -> ijson/json -> MongoDB programs + Redis index + scope.changes.
 
     python -m bounty_radar.pipeline.scope_sync [--once]
+
+The long-running mode also syncs right away when a message arrives on Redis pub/sub `scope_sync.request`
+(sent by `POST /api/v1/admin/scope-sync`).
 """
 from __future__ import annotations
 
@@ -8,8 +11,10 @@ import argparse
 import asyncio
 import json
 import time
+import uuid
 from collections import Counter
 from pathlib import Path
+from typing import Awaitable, Callable
 
 import httpx
 import ijson
@@ -152,6 +157,84 @@ def _jsonable(c: dict) -> dict:
     return out
 
 
+REQUEST_CHANNEL = "scope_sync.request"  # published by POST /api/v1/admin/scope-sync
+LOCK_KEY = "scope_sync:lock"
+LOCK_TTL = 15 * 60
+_RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
+
+
+class SyncAlreadyRunning(RuntimeError):
+    pass
+
+
+async def guarded(r, sync: Callable[[], Awaitable[dict]], lock: asyncio.Lock, lock_key: str = LOCK_KEY) -> dict:
+    """Never two syncs at once: in-process lock + Redis SET NX lock (covers a parallel `--once`)."""
+    if lock.locked():
+        raise SyncAlreadyRunning("a sync is already running in this process")
+    async with lock:
+        token = uuid.uuid4().hex
+        if not await r.set(lock_key, token, nx=True, ex=LOCK_TTL):
+            raise SyncAlreadyRunning(f"another process holds {lock_key}")
+        try:
+            return await sync()
+        finally:
+            try:
+                await r.eval(_RELEASE, 1, lock_key, token)
+            except Exception:
+                log.warning("could not release %s (expires in %ss)", lock_key, LOCK_TTL)
+
+
+async def listen_requests(r, requested: asyncio.Event, channel: str = REQUEST_CHANNEL) -> None:
+    """Set `requested` on every message on `channel`; reconnects if Redis goes away."""
+    while True:
+        ps = r.pubsub()
+        try:
+            await ps.subscribe(channel)
+            async for msg in ps.listen():
+                if msg.get("type") == "message":
+                    log.info("sync requested via %s", channel)
+                    requested.set()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("%s listener error (%s); retrying in 5s", channel, e)
+            await asyncio.sleep(5)
+        finally:
+            try:
+                await ps.aclose()
+            except Exception:
+                pass
+
+
+async def serve(r, sync: Callable[[], Awaitable[dict]], interval: float, *, channel: str = REQUEST_CHANNEL,
+                lock_key: str = LOCK_KEY) -> None:
+    """Sync now, then every `interval` seconds, or as soon as a request arrives on `channel`.
+
+    Requests that arrive while a sync runs are coalesced into one follow-up sync."""
+    requested = asyncio.Event()
+    lock = asyncio.Lock()
+    listener = asyncio.create_task(listen_requests(r, requested, channel))
+    try:
+        while True:
+            requested.clear()
+            try:
+                await guarded(r, sync, lock, lock_key)
+            except SyncAlreadyRunning as e:
+                log.warning("sync skipped: %s", e)
+            except Exception:
+                log.exception("sync failed")
+            try:
+                await asyncio.wait_for(requested.wait(), timeout=interval)
+            except TimeoutError:
+                pass
+    finally:
+        listener.cancel()
+        try:
+            await listener
+        except (asyncio.CancelledError, Exception):
+            pass
+
+
 async def run(once: bool, offline: bool) -> None:
     r = rdb.client()
     mc = mongo.client()
@@ -160,16 +243,10 @@ async def run(once: bool, offline: bool) -> None:
     producer = kafka.producer()
     await producer.start()
     try:
-        while True:
-            try:
-                await sync_once(r, db, producer, offline)
-            except Exception:
-                log.exception("sync failed")
-                if once:
-                    raise
-            if once:
-                break
-            await asyncio.sleep(settings.scope_sync_interval)
+        if once:
+            await guarded(r, lambda: sync_once(r, db, producer, offline), asyncio.Lock())
+        else:
+            await serve(r, lambda: sync_once(r, db, producer, offline), settings.scope_sync_interval)
     finally:
         await producer.stop()
         await r.aclose()

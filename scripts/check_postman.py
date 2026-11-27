@@ -36,6 +36,10 @@ def expected(script: str) -> list[int]:
 def main() -> int:
     env["handle"] = f"pm-{int(time.time())}"
     env["wlName"] = f"pm-wl-{int(time.time())}"
+    if not env.get("adminToken"):  # read from .env, never printed
+        sys.path.insert(0, str(ROOT))
+        from bounty_radar.config import settings
+        env["adminToken"] = settings.admin_token
     failures = 0
     with httpx.Client(timeout=20) as c:
         for folder in coll["item"]:
@@ -69,6 +73,8 @@ def main() -> int:
                     env["apiKey"] = data.get("api_key", "")
                 if it["name"] == "Create watchlist (JSON)":
                     env["watchlistId"] = data.get("id", "")
+                if it["name"].startswith("Admin hunters") and data.get("items"):
+                    env["hunterId"] = data["items"][0]["id"]
                 if it["name"] == "PUT watchlist (1st)":
                     env["putBody"] = resp.text
                 if it["name"] == "PUT watchlist again -> identical body" and resp.text != env.get("putBody"):

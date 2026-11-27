@@ -2,19 +2,38 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from bounty_radar import __version__
 from bounty_radar.api.deps import API, ApiError, render_error
-from bounty_radar.api.routers import feeds, health, hits, hunters, programs, scope_changes, stats, watchlists
+from bounty_radar.api.routers import (admin, feeds, health, hits, hunters, programs, scope_changes, stats,
+                                     watchlists)
 from bounty_radar.db import mongo, redis as rdb
 from bounty_radar.xml.negotiation import JSON, XML, choose
 
 log = logging.getLogger("api")
+ADMIN_UI = Path(__file__).resolve().parent.parent / "admin_ui"
+_TOKEN_QS = re.compile(r"(?i)\b(token=)[^&\s\"]+")
+
+
+class _RedactTokenQuery(logging.Filter):
+    """Access logs must not contain ?token= values (admin token on /admin/stream, feed tokens)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_TOKEN_QS.sub(r"\1[redacted]", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactTokenQuery())
 
 
 @asynccontextmanager
@@ -56,6 +75,8 @@ app = FastAPI(
         {"name": "hits", "description": "New in-scope hosts detected in CT logs"},
         {"name": "feeds", "description": "Atom 1.0 feeds"},
         {"name": "ops", "description": "Stats, health, attribution"},
+        {"name": "admin", "description": "Operator dashboard API. Header `X-Admin-Token: <ADMIN_TOKEN>` "
+                                         "(`GET /admin/stream` also accepts `?token=`). UI at `/admin/`"},
     ],
 )
 
@@ -106,8 +127,17 @@ async def unhandled(request: Request, exc: Exception):
     return render_error(request, 500, "internal_error", "Internal server error")
 
 
-for r in (hunters, watchlists, programs, hits, scope_changes, feeds, stats, health):
+for r in (hunters, watchlists, programs, hits, scope_changes, feeds, stats, health, admin):
     app.include_router(r.router, prefix=API)
+
+
+@app.get("/admin", include_in_schema=False)
+async def admin_redirect():
+    return RedirectResponse("/admin/", status_code=307)
+
+
+# Static single-page dashboard (outside /api: no content negotiation). check_dir=False: the UI may not be built yet.
+app.mount("/admin", StaticFiles(directory=ADMIN_UI, html=True, check_dir=False), name="admin_ui")
 
 
 @app.get("/", include_in_schema=False)

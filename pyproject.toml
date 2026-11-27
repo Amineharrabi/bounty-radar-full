@@ -33,6 +33,7 @@ include = ["bounty_radar*"]
 
 [tool.setuptools.package-data]
 "bounty_radar.xml" = ["schemas/*.xsd"]
+"bounty_radar" = ["admin_ui/*", "admin_ui/**/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

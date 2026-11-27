@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     # Generic UA, never personal data (README §9.3)
     user_agent: str = "BountyRadar/0.1 (university project)"
+    # Operator token for /api/v1/admin/* and the /admin dashboard; empty = admin API disabled (503)
+    admin_token: str = ""
 
 
 settings = Settings()

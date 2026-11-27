@@ -67,3 +67,31 @@ async def consumer_lag(a: AIOKafkaAdminClient, end_consumer: AIOKafkaConsumer, g
         end = ends.get(tp, 0)
         out[str(tp.partition)] = {"end": end, "committed": c_off, "lag": (end - c_off) if c_off is not None else end}
     return out
+
+
+async def topic_retention_ms(a: AIOKafkaAdminClient, topics: list[str]) -> dict[str, int | None]:
+    """retention.ms per topic from DescribeConfigs (None when the broker does not report it)."""
+    from aiokafka.admin import ConfigResource, ConfigResourceType
+
+    out: dict[str, int | None] = {t: None for t in topics}
+    if not topics:
+        return out
+    responses = await a.describe_configs(
+        [ConfigResource(ConfigResourceType.TOPIC, t, configs={"retention.ms": None}) for t in topics])
+    for resp in responses:
+        for res in getattr(resp, "resources", []):
+            # (error_code, error_message, resource_type, resource_name, config_entries)
+            name, entries = res[3], res[4]
+            for entry in entries:
+                if entry[0] == "retention.ms" and entry[1] is not None:
+                    try:
+                        out[name] = int(entry[1])
+                    except ValueError:
+                        pass
+    return out
+
+
+async def topic_partitions(a: AIOKafkaAdminClient, topics: list[str]) -> dict[str, list[int]]:
+    """Partition ids per topic from cluster metadata."""
+    meta = await a.describe_topics(topics)
+    return {t["topic"]: sorted(p["partition"] for p in t.get("partitions", [])) for t in meta}

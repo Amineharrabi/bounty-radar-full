@@ -12,6 +12,7 @@ OUT = Path(__file__).resolve().parent.parent / "postman"
 JSON_H = {"key": "Content-Type", "value": "application/json"}
 XML_H = {"key": "Content-Type", "value": "application/xml"}
 KEY_H = {"key": "X-API-Key", "value": "{{apiKey}}"}
+ADMIN_H = {"key": "X-Admin-Token", "value": "{{adminToken}}"}
 
 
 def req(name, method, path, tests, headers=(), body=None, prerequest=None):
@@ -275,6 +276,54 @@ if (pm.response.code === 429) {
 pm.test("204 (or 429 if still limited)", () => pm.expect([204, 429]).to.include(pm.response.code));""",
             headers=[KEY_H]),
     ],
+    # Set adminToken in the environment to ADMIN_TOKEN from .env before running this folder.
+    "7. Admin": [
+        req("Admin without token -> 401", "GET", "/admin/overview", """
+pm.test("401 admin_unauthorized", () => {
+  pm.response.to.have.status(401);
+  pm.expect(pm.response.json().error.code).to.eql("admin_unauthorized");
+});"""),
+        req("Admin session", "GET", "/admin/session", """
+pm.test("200 ok", () => {
+  pm.response.to.have.status(200);
+  pm.expect(pm.response.json().ok).to.eql(true);
+});""", headers=[ADMIN_H]),
+        req("Admin overview", "GET", "/admin/overview", """
+pm.test("200 with health, throughput and lag", () => {
+  pm.response.to.have.status(200);
+  const b = pm.response.json();
+  ["kafka", "redis", "mongo", "certstream"].forEach(k => pm.expect(b.health[k].status).to.eql("ok"));
+  pm.expect(b.throughput.series).to.be.an("array").that.is.not.empty;
+  pm.expect(b.consumer_lag).to.have.property("matcher");
+});""", headers=[ADMIN_H]),
+        req("Admin overview as XML", "GET", "/admin/overview", """
+pm.test("application/xml", () => {
+  pm.response.to.have.status(200);
+  pm.expect(pm.response.headers.get("Content-Type")).to.include("application/xml");
+});""", headers=[ADMIN_H, {"key": "Accept", "value": "application/xml"}]),
+        req("Admin hunters (find test hunter)", "GET", "/admin/hunters?q={{handle}}", """
+pm.test("200 and the Postman hunter is listed", () => {
+  pm.response.to.have.status(200);
+  const items = pm.response.json().items;
+  if (items.length) { pm.environment.set("hunterId", items[0].id); }
+});""", headers=[ADMIN_H]),
+        req("Admin watchlists (webhooks masked)", "GET", "/admin/watchlists", """
+pm.test("200 and no raw webhook URL or secret", () => {
+  pm.response.to.have.status(200);
+  pm.expect(pm.response.text()).to.not.include("postman-test");
+  pm.expect(pm.response.text()).to.not.include("\\"secret\\"");
+});""", headers=[ADMIN_H]),
+        req("Admin infra", "GET", "/admin/infra", """
+pm.test("200 with kafka, redis and mongo", () => {
+  pm.response.to.have.status(200);
+  const b = pm.response.json();
+  pm.expect(b.mongo.collections).to.be.an("array").that.is.not.empty;
+  pm.expect(b.redis).to.have.property("used_memory_human");
+});""", headers=[ADMIN_H]),
+        req("Admin cleanup: delete test hunter", "DELETE", "/admin/hunters/{{hunterId}}", """
+pm.test("204 (or 404 if already deleted)", () => pm.expect([204, 404]).to.include(pm.response.code));""",
+            headers=[ADMIN_H]),
+    ],
 }
 
 collection = {
@@ -286,7 +335,7 @@ collection = {
 env = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, "bounty-radar-env")), "name": "Bounty Radar local",
        "values": [{"key": k, "value": v, "enabled": True} for k, v in
                   {"baseUrl": "http://localhost:8000/api/v1", "apiKey": "", "watchlistId": "", "etag": "",
-                   "programId": "", "handle": "", "wlName": ""}.items()],
+                   "programId": "", "handle": "", "wlName": "", "adminToken": "", "hunterId": ""}.items()],
        "_postman_variable_scope": "environment"}
 
 OUT.mkdir(exist_ok=True)

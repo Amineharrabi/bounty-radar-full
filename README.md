@@ -18,7 +18,7 @@ Python is the implementation language. SOAP is explicitly out of scope.
 
 ## Quick start
 
-> Status (2026-11-21): the pipeline, API, tests and Postman collection are implemented and verified end to end on real CT data.
+> Status (2026-11-27): the pipeline, API, admin dashboard, tests and Postman collection are implemented and verified end to end on real CT data, including real Discord webhook deliveries.
 > Measured: ~48,000 certificates/min ingested, consumer lag 0 on all 4 groups, 941 programs / 45,082 indexed rules, real in-scope hits within the first minute.
 
 **Prerequisites:** Docker Desktop and Python 3.12. On Windows use PowerShell, and run `scripts\run_all.ps1` instead of `run_all.sh`.
@@ -42,10 +42,35 @@ Then:
 - Live firehose (SSE) in the browser: http://localhost:8000/api/v1/hits/stream
 - Stats: http://localhost:8000/api/v1/stats, leaderboard: http://localhost:8000/api/v1/programs/hot
 - Demo account + watchlist (+ optional Discord webhook): `python scripts/seed_demo.py --webhook https://discord.com/api/webhooks/...`
+- **Admin dashboard: http://localhost:8000/admin/**. Sign in with `ADMIN_TOKEN` from `.env`. Generate one with `python -c "import secrets;print('adm_'+secrets.token_urlsafe(32))"`. When `ADMIN_TOKEN` is empty, the admin API answers 503.
+
+### Admin dashboard
+
+A single-page operations console served by the API itself: static files in `bounty_radar/admin_ui/` (vanilla JS, no build step, no CDN scripts), backed by `GET/POST/PATCH/DELETE /api/v1/admin/*` (`bounty_radar/api/routers/admin.py`, tag "admin" in Swagger).
+
+| View | Shows |
+|---|---|
+| Overview | Kafka/Redis/MongoDB/certstream health and latency; KPI tiles; live certs/min + hits/min chart (60 min, fed by SSE); consumer lag per group and partition; hits per platform (7 days); score histogram; detection latency p50/p95; top programs today; last scope sync with a **Run scope sync now** button |
+| Live | Real-time firehose of hits (SSE `GET /admin/stream`), with filters and pause |
+| Hits / Programs | Searchable tables with detail drawers (score reasons, certificate, matched rule, scope rules, scope history, Atom feed link) |
+| Hunters / Watchlists | Every account and watchlist; delete hunters (cascades), toggle watchlists, send test webhooks |
+| Deliveries | Webhook delivery log, success rate, status codes |
+| Scope changes | Added and removed scope rules, per platform |
+| Infrastructure | Kafka topics/offsets/retention and groups; Redis memory and keyspace by prefix; Mongo collections, sizes and indexes (TTL/unique) |
+
+Security:
+- The admin token is compared in constant time and only accepted in the `X-Admin-Token` header. The one exception is `?token=` on the SSE stream, because `EventSource` can't send headers; uvicorn access logs redact that value.
+- Admin responses never contain webhook secrets, feed tokens or API key hashes. Webhook URLs are shown masked.
+- The UI builds every DOM node with `textContent`, because CT hostnames are attacker-controlled. A strict CSP is set as well.
+
+The design comes from the ui-ux-pro-max skill. The generated system is in `design-system/bounty-radar/` (`MASTER.md`, `pages/admin.md`, `tokens.css`): a dense dark operations console with Fira Code and Fira Sans, status colours always paired with text, keyboard and screen-reader support, and a responsive layout down to 375 px.
+
+Postman: folder "7. Admin" needs the environment variable `adminToken` (the `ADMIN_TOKEN` value). Its last request deletes the test hunter through the admin API, so a run leaves no test data behind. `scripts/check_postman.py` reads the token from `.env` by itself.
+
 
 | Command | Purpose |
 |---|---|
-| `python -m pytest` | 74 tests (normalize, match, scoring, negotiation, XML parsers, watchlist API integration) |
+| `python -m pytest` | 97 tests (normalize, match, scoring, negotiation, XML parsers, watchlist API and admin API integration) |
 | `python -m bounty_radar.pipeline.scope_sync --once` | One scope sync (second run: HTTP 304 + 0 changes) |
 | `python scripts/bench_json.py` | ijson vs json.load benchmark |
 | `python scripts/build_postman.py` | Regenerates the Postman collection + environment |
